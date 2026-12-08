@@ -1,5 +1,5 @@
 // Menu de triche pour Dropnauts — F8 pour ouvrir/fermer (en partie).
-export default function setup() {
+export default function setup(api) {
   const G = () => window.__game;
   const ship = () => G() && G().campaign && G().campaign.ship;
   let panel = null, msgEl = null;
@@ -11,6 +11,15 @@ export default function setup() {
   const factions = () => { const c = G() && G().campaign; if (!c || !c.factions) return []; return Object.keys(c.factions).filter((k) => !k.startsWith("sf:")).map((k) => c.factions[k]); };
   const TECHS = ["fortify","agronomy","extraction","fabrication","colonisation","power","medicine","training","soylentProcessing","logistics","lifesupport","bombardment","refitDrills","apRounds","nightOptics","towerMarksman","energyWeapons","reactorEfficiency","damageControl","cryptanalysis","governorAdmin","animalHusbandry","marketNetworks","occupationAdmin","workshopFabrication","armourPlating","advancedArmour","deepSurvey","sortieTurnaround","precisionCAS","tiltrotorRefit","airframeArmour","torpedoDefence","boardingPods","shieldRecharge"];
   let lastMsg = "";
+  // Rend les renforts placés au clic sélectionnables et commandables comme l'escouade.
+  if (api && typeof api.registerSystem === "function") {
+    try {
+      api.registerSystem({
+        name: "mickael.triche:renforts",
+        selectables(g) { return (g && g.units ? g.units : []).filter((u) => u && (u._renfort || (u.side === "friendly" && /^Renfort \d+$/.test(u.name || ""))) && !u.dead && !u.downed && !u.extracted); },
+      });
+    } catch (e) { console.warn("[triche] renforts", e); }
+  }
   const say = (t) => { lastMsg = t; if (msgEl) { msgEl.textContent = t; } };
   const need = (cond, why) => { if (!cond) { say(why); return false; } return true; };
 
@@ -86,6 +95,7 @@ export default function setup() {
     const Ml = ref.constructor;
     placed++;
     const u = new Ml(g.scene, { name: "Renfort " + placed, rank: "Pvt.", role: "rifleman", weapon: "rifle", x: pt.x, z: pt.z, maxHp: 100, mode: "auto" }, "friendly");
+    u._renfort = true;
     g.units.push(u);
     if (g.invalidateTargets) g.invalidateTargets();
     say("Dropnaut placé (" + placed + ")");
