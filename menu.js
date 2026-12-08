@@ -90,34 +90,34 @@ export default function setup(api) {
   }
   function placeAlly(pt) {
     const g = G();
-    const ref = (g.squad || []).find((u) => u && u.mesh);
-    if (!ref || typeof g.addRecruit !== "function") return say("Impossible de créer un Dropnaut ici");
-    placed++;
+    if (!g || typeof g.addRecruit !== "function") return say("Impossible de créer un Dropnaut ici");
+    const squad = g.squad || [];
+    const roles = ["medic", "engineer", "recon", "gunner", "leader", "rifleman"];
+    const ranks = { medic: "Pvt.", engineer: "Spc.", recon: "Pvt.", gunner: "Cpl.", leader: "Sgt.", rifleman: "Pvt." };
+    let name;
+    do { placed++; name = "Dropnaut " + placed; } while (squad.some((soldier) => soldier && soldier.name === name));
+    const role = roles[(placed - 1) % roles.length];
+    const u = g.addRecruit({
+      name, role, rank: ranks[role], veteran: false, deployments: 0, kills: 0,
+      traits: [], history: "Renfort appelé par le menu de triche.", recruitedVia: "cheat",
+    });
+    if (!u) { placed--; return say("Effectif maximum atteint ou recrue refusée"); }
 
-    // Utilise le générateur natif du jeu pour obtenir un vrai profil de Dropnaut.
-    const profile = { name: "Renfort " + placed };
-    for (const key of ["role", "rank", "weapon", "maxHp", "veteran", "traits", "history", "skills", "skillXp", "xp", "morale", "armour", "kit", "drill", "roe", "mode"]) {
-      if (ref[key] !== undefined) profile[key] = Array.isArray(ref[key]) ? ref[key].slice() : (ref[key] && typeof ref[key] === "object" ? { ...ref[key] } : ref[key]);
-    }
-    if (!profile.weapon && ref.weaponKey) profile.weapon = ref.weaponKey;
-    const u = g.addRecruit(profile);
-    if (!u) { placed--; return say("Le jeu n'a pas pu créer le Dropnaut"); }
-
-    // Le renfort reste temporaire : il quitte aussitôt le roster et rejoint la mission.
-    g.squad = (g.squad || []).filter((soldier) => soldier !== u);
-    if (g.party && typeof g.party.delete === "function") g.party.delete(u.id);
+    // La recrue reste dans g.squad et g.party : elle est sauvegardée comme Dropnaut.
     u.extracted = false;
     u.dead = u.downed = false;
-    u.hp = u.maxHp || ref.maxHp || 100;
+    u.hp = u.maxHp || 100;
     u.x = pt.x; u.z = pt.z;
     if (u.pos && typeof u.pos.set === "function") u.pos.set(pt.x, 0, pt.z);
     if (u.mesh) { u.mesh.position.set(pt.x, 0, pt.z); u.mesh.rotation.x = 0; g.scene.add(u.mesh); }
     if (u.ring) g.scene.add(u.ring);
+    u.deployments = (u.deployments || 0) + 1;
+    u.order = { type: "move" };
     u._renfort = true;
     g.units.push(u);
     if (typeof g.ui?.refreshRoster === "function") g.ui.refreshRoster();
     if (g.invalidateTargets) g.invalidateTargets();
-    say("Dropnaut placé (" + placed + ")");
+    say(name + " placé · rôle : " + role);
   }
 function placeFoe(pt) {
     const g = G();
