@@ -91,16 +91,35 @@ export default function setup(api) {
   function placeAlly(pt) {
     const g = G();
     const ref = (g.squad || []).find((u) => u && u.mesh);
-    if (!ref) return say("Aucun soldat de référence");
-    const Ml = ref.constructor;
+    if (!ref || typeof g.addRecruit !== "function") return say("Impossible de créer un Dropnaut ici");
     placed++;
-    const u = new Ml(g.scene, { name: "Renfort " + placed, rank: "Pvt.", role: "rifleman", weapon: "rifle", x: pt.x, z: pt.z, maxHp: 100, mode: "auto" }, "friendly");
+
+    // Utilise le générateur natif du jeu pour obtenir un vrai profil de Dropnaut.
+    const profile = { name: "Renfort " + placed };
+    for (const key of ["role", "rank", "weapon", "maxHp", "veteran", "traits", "history", "skills", "skillXp", "xp", "morale", "armour", "kit", "drill", "roe", "mode"]) {
+      if (ref[key] !== undefined) profile[key] = Array.isArray(ref[key]) ? ref[key].slice() : (ref[key] && typeof ref[key] === "object" ? { ...ref[key] } : ref[key]);
+    }
+    if (!profile.weapon && ref.weaponKey) profile.weapon = ref.weaponKey;
+    const u = g.addRecruit(profile);
+    if (!u) { placed--; return say("Le jeu n'a pas pu créer le Dropnaut"); }
+
+    // Le renfort reste temporaire : il quitte aussitôt le roster et rejoint la mission.
+    g.squad = (g.squad || []).filter((soldier) => soldier !== u);
+    if (g.party && typeof g.party.delete === "function") g.party.delete(u.id);
+    u.extracted = false;
+    u.dead = u.downed = false;
+    u.hp = u.maxHp || ref.maxHp || 100;
+    u.x = pt.x; u.z = pt.z;
+    if (u.pos && typeof u.pos.set === "function") u.pos.set(pt.x, 0, pt.z);
+    if (u.mesh) { u.mesh.position.set(pt.x, 0, pt.z); u.mesh.rotation.x = 0; g.scene.add(u.mesh); }
+    if (u.ring) g.scene.add(u.ring);
     u._renfort = true;
     g.units.push(u);
+    if (typeof g.ui?.refreshRoster === "function") g.ui.refreshRoster();
     if (g.invalidateTargets) g.invalidateTargets();
     say("Dropnaut placé (" + placed + ")");
   }
-  function placeFoe(pt) {
+function placeFoe(pt) {
     const g = G();
     if (typeof g.spawnEnemy !== "function") return say("Impossible ici");
     g.spawnEnemy(pt.x, pt.z, { mode: "assault", fixed: true }, "raider");
