@@ -15,7 +15,7 @@ export default function setup(api) {
   if (api && typeof api.registerSystem === "function") {
     try {
       api.registerSystem({
-        name: "mickael.triche:renforts",
+        name: "renforts",
         selectables(g) { return (g && g.units ? g.units : []).filter((u) => u && (u._renfort || (u.side === "friendly" && /^Renfort \d+$/.test(u.name || ""))) && !u.dead && !u.downed && !u.extracted); },
       });
     } catch (e) { console.warn("[triche] renforts", e); }
