@@ -120,8 +120,9 @@ export default function setup(api) {
     const roles = ["medic", "engineer", "recon", "gunner", "leader", "rifleman"];
     const role = roles[(placed - 1) % roles.length];
     const ranks = { medic: "Pvt.", engineer: "Spc.", recon: "Pvt.", gunner: "Cpl.", leader: "Sgt.", rifleman: "Pvt." };
+    const recruitName = randomRecruitName(g.squad);
     const profile = {
-      name: randomRecruitName(g.squad),
+      name: recruitName,
       role,
       rank: ranks[role],
       veteran: false,
@@ -133,6 +134,9 @@ export default function setup(api) {
     };
     const u = g.addRecruit(profile);
     if (!u) { placed--; return say("Le jeu a refusé la recrue (effectif maximum ou mission non compatible)"); }
+
+    // addRecruit peut régénérer le nom pendant la création : applique le nom après coup.
+    u.name = recruitName;
 
     // Il reste dans le roster et dans l'escouade : c'est un vrai Dropnaut recruté.
     u.extracted = false;
