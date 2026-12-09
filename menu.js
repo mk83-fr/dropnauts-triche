@@ -79,6 +79,29 @@ export default function setup(api) {
     }
     return n;
   }
+  function randomRecruitName(squad) {
+    const roster = squad || [];
+    const used = new Set(roster.map((u) => String(u && u.name || "").toUpperCase()));
+    const surnames = new Set();
+    for (const u of roster) {
+      const match = String(u && u.name || "").toUpperCase().match(/([A-Z][A-Z'-]{2,})$/);
+      if (match) surnames.add(match[1]);
+    }
+    // Dropnauts portent un indicatif au format « B. RAUTIO ». Reprend les
+    // noms de famille déjà présents dans le roster, avec une initiale tirée au sort.
+    const fallback = ["RAUTIO", "KADE", "STARLING", "FERRANTE", "HALVORSDOTTIR", "WHITCOMBE", "VANTONGEREN", "RAVENSWORTH"];
+    const pool = Array.from(surnames);
+    if (!pool.length) pool.push(...fallback);
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const initial = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+      const surname = pool[Math.floor(Math.random() * pool.length)];
+      const name = initial + ". " + surname;
+      if (!used.has(name)) return name;
+    }
+    // Garde un nom distinct même si un roster inhabituel contient déjà
+    // toutes les combinaisons initiale/nom de famille tirées.
+    return String.fromCharCode(65 + Math.floor(Math.random() * 26)) + ". DROPNAUT" + Math.floor(Math.random() * 10000);
+  }
   function groundAt(ev) {
     const g = G(); if (!g || !g.pr || !g.nav) return null;
     const r = g.pr.canvas.getBoundingClientRect();
@@ -91,19 +114,27 @@ export default function setup(api) {
   function placeAlly(pt) {
     const g = G();
     if (!g || typeof g.addRecruit !== "function") return say("Impossible de créer un Dropnaut ici");
-    const squad = g.squad || [];
-    const roles = ["medic", "engineer", "recon", "gunner", "leader", "rifleman"];
-    const ranks = { medic: "Pvt.", engineer: "Spc.", recon: "Pvt.", gunner: "Cpl.", leader: "Sgt.", rifleman: "Pvt." };
-    let name;
-    do { placed++; name = "Dropnaut " + placed; } while (squad.some((soldier) => soldier && soldier.name === name));
-    const role = roles[(placed - 1) % roles.length];
-    const u = g.addRecruit({
-      name, role, rank: ranks[role], veteran: false, deployments: 0, kills: 0,
-      traits: [], history: "Renfort appelé par le menu de triche.", recruitedVia: "cheat",
-    });
-    if (!u) { placed--; return say("Effectif maximum atteint ou recrue refusée"); }
+    placed++;
 
-    // La recrue reste dans g.squad et g.party : elle est sauvegardée comme Dropnaut.
+    // Rôles valides dans le jeu; alterne les renforts pour éviter une série de Riflemen.
+    const roles = ["medic", "engineer", "recon", "gunner", "leader", "rifleman"];
+    const role = roles[(placed - 1) % roles.length];
+    const ranks = { medic: "Pvt.", engineer: "Spc.", recon: "Pvt.", gunner: "Cpl.", leader: "Sgt.", rifleman: "Pvt." };
+    const profile = {
+      name: randomRecruitName(g.squad),
+      role,
+      rank: ranks[role],
+      veteran: false,
+      deployments: 0,
+      kills: 0,
+      traits: [],
+      history: "Renfort appelé par le menu de triche.",
+      recruitedVia: "cheat",
+    };
+    const u = g.addRecruit(profile);
+    if (!u) { placed--; return say("Le jeu a refusé la recrue (effectif maximum ou mission non compatible)"); }
+
+    // Il reste dans le roster et dans l'escouade : c'est un vrai Dropnaut recruté.
     u.extracted = false;
     u.dead = u.downed = false;
     u.hp = u.maxHp || 100;
@@ -112,14 +143,13 @@ export default function setup(api) {
     if (u.mesh) { u.mesh.position.set(pt.x, 0, pt.z); u.mesh.rotation.x = 0; g.scene.add(u.mesh); }
     if (u.ring) g.scene.add(u.ring);
     u.deployments = (u.deployments || 0) + 1;
-    u.order = { type: "move" };
     u._renfort = true;
     g.units.push(u);
     if (typeof g.ui?.refreshRoster === "function") g.ui.refreshRoster();
     if (g.invalidateTargets) g.invalidateTargets();
-    say(name + " placé · rôle : " + role);
+    say(u.name + " placé · rôle : " + role);
   }
-function placeFoe(pt) {
+  function placeFoe(pt) {
     const g = G();
     if (typeof g.spawnEnemy !== "function") return say("Impossible ici");
     g.spawnEnemy(pt.x, pt.z, { mode: "assault", fixed: true }, "raider");
