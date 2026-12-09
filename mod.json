@@ -1,7 +1,7 @@
 {
   "id": "mickael.triche",
   "name": "Menu de triche",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "description": "Menu de triche pour Dropnauts : appuyez sur F8 en partie. Activer « Autoriser le code ».",
   "author": "Mickael",
   "files": {},
