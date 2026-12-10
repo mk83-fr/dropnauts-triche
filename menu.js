@@ -3,9 +3,9 @@ export default function setup(api) {
   const G = () => window.__game;
   const ship = () => G() && G().campaign && G().campaign.ship;
   let panel = null, msgEl = null;
-  const state = { build: false, god: false, placeAlly: false, placeFoe: false };
+  const state = { build: false, god: false, placeAlly: false, placeFoe: false, nocol: false };
   let placed = 0;
-  let buildTimer = null, godTimer = null;
+  let buildTimer = null, godTimer = null, nocolTimer = null;
 
   const hub = () => ship() && ship().hub;
   const factions = () => { const c = G() && G().campaign; if (!c || !c.factions) return []; return Object.keys(c.factions).filter((k) => !k.startsWith("sf:")).map((k) => c.factions[k]); };
@@ -41,6 +41,7 @@ export default function setup(api) {
     ["Pacte avec tous (fin des guerres)", () => { const f = factions(); if (!need(f.length, "Pas en partie")) return; for (const x of f) { x.war = false; x.pact = true; if (x.stance === "war" || x.stance === "hostile") x.stance = "neutral"; if (x.rep < 0) x.rep = 0; } say("Pactes signés avec " + f.length + " factions"); }],
     ["Base", null],
     ["Construction instantanée", "build"],
+    ["Aucune collision (construire partout, même en rouge)", "nocol"],
     ["Terminer les constructions en cours", () => { const n = finishAll(); say(n + " bâtiment(s) terminé(s)"); }],
     ["Réparer tous les bâtiments", () => { const f = G() && G().fob; if (!need(f, "Pas de base au sol")) return; let n = 0; for (const s of f.structures || []) { if (s.built && !s.wrecked && s.hp < s.maxHp) { s.hp = s.maxHp; n++; } } say(n + " bâtiment(s) réparé(s)"); }],
     ["Soldats", null],
@@ -68,6 +69,15 @@ export default function setup(api) {
       if ("bleed" in u) u.bleed = 0;
     }
     return n;
+  }
+  // Aucune collision : la base du jeu juge un emplacement avec blockReason() (rouge = une raison, vert = aucune).
+  // On l'enveloppe sur l'objet base : tant que l'option est active, il n'y a jamais de raison de bloquer.
+  function patchNoCollision() {
+    const f = G() && G().fob;
+    if (!f || typeof f.blockReason !== "function" || f.__trichePasDeCollision) return;
+    const orig = f.blockReason;
+    f.blockReason = function (...args) { return state.nocol ? null : orig.apply(this, args); };
+    f.__trichePasDeCollision = true;
   }
   function finishAll() {
     const f = G() && G().fob; if (!f || typeof f.finish !== "function") return 0;
@@ -186,6 +196,11 @@ export default function setup(api) {
       clearInterval(buildTimer);
       if (state.build) buildTimer = setInterval(finishAll, 500);
       say("Construction instantanée : " + (state.build ? "activée" : "désactivée"));
+    }
+    if (key === "nocol") {
+      clearInterval(nocolTimer);
+      if (state.nocol) { patchNoCollision(); nocolTimer = setInterval(patchNoCollision, 1000); } // la base change à chaque mission
+      say("Aucune collision : " + (state.nocol ? "activée — tout emplacement est valide" : "désactivée"));
     }
     if (key === "god") {
       clearInterval(godTimer);

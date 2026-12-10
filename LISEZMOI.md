@@ -16,7 +16,7 @@ Mod pour [Dropnauts](https://beta.dropnauts.com) : un menu de triche qui s'ouvre
 - Équipage : population, moral au maximum.
 - Recherche : tout débloquer.
 - Diplomatie : réputation maximale, pacte avec toutes les factions.
-- Base : construction instantanée, terminer et réparer les bâtiments.
+- Base : construction instantanée, aucune collision (construire partout, même quand l'emplacement est rouge), terminer et réparer les bâtiments.
 - Soldats : soins, mode dieu, compétences, ressusciter, grenades.
 - Combat : recruter et placer des Dropnauts ou des ennemis d'un clic sur le terrain (clic droit ou Échap pour arrêter), tuer tous les ennemis.
 
