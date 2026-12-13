@@ -250,32 +250,48 @@ export default function setup(api) {
     render();
   }
 
+  // ===== PANNEAU (F8) : composants d'interface du jeu (ui-panel, ui-section, ui-toggle, ui-btn…) =====
+  let corps = null;
   function build() {
-    panel = document.createElement("div");
+    panel = document.createElement("section");
     panel.id = "triche-menu";
-    panel.style.cssText = "position:fixed;top:70px;right:20px;z-index:2147483000;width:290px;max-height:80vh;overflow:auto;" +
-      "background:rgba(14,18,22,.96);border:1px solid #c9a24a;border-radius:6px;padding:10px 12px;font:13px/1.35 system-ui,sans-serif;color:#e8e2d0;display:none;box-shadow:0 8px 30px rgba(0,0,0,.6)";
+    panel.className = "ui-panel ui-panel--accent";
+    panel.style.cssText = "position:fixed;top:64px;right:14px;z-index:2147483000;width:300px;max-height:calc(100vh - 90px);display:none";
     document.body.appendChild(panel);
+    const st = document.createElement("style"); st.id = "triche-style";
+    st.textContent = `#triche-menu .ui-toggle{justify-content:space-between;gap:12px}
+#triche-menu .ui-toggle>span{order:-1;font:400 13px/1.3 var(--font-body,Barlow,sans-serif);text-transform:none;letter-spacing:0;color:var(--text-2,#c0cad0)}
+#triche-menu .ui-toggle.is-on>span{color:var(--text-1,#eef2f3)}
+#triche-menu .ui-panel__body > .ui-btn{white-space:normal;height:auto;min-height:26px;line-height:1.2;padding-top:5px;padding-bottom:5px;text-align:left}`;
+    document.head.appendChild(st);
     render();
   }
+  const bouton = (cls, html, clic, titre) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = cls; b.innerHTML = html; if (titre) b.title = titre;
+    b.onclick = (e) => { e.stopPropagation(); try { clic(); } catch (err) { say("Erreur : " + err.message); } };
+    return b;
+  };
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   function render() {
     setCursor();
     if (!panel) return;
+    const defil = corps ? corps.scrollTop : 0;
     panel.innerHTML = "";
-    const h = document.createElement("div");
-    h.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px";
-    h.innerHTML = '<b style="color:#c9a24a;letter-spacing:.08em">MENU DE TRICHE</b><span style="opacity:.6">F8</span>';
+    const h = document.createElement("header"); h.className = "ui-panel__head";
+    h.innerHTML = '<h3 class="ui-panel__title">Menu de triche</h3><span class="ui-kbd" style="margin-left:auto">F8</span>';
+    h.appendChild(bouton("ui-btn ui-btn--ghost ui-btn--sm ui-btn--icon", "✕", () => { panel.style.display = "none"; }, "Fermer (F8)")).style.marginLeft = "4px";
     panel.appendChild(h);
+    corps = document.createElement("div"); corps.className = "ui-panel__body"; panel.appendChild(corps);
+    let paire = null;
     for (const [label, act] of actions) {
       if (act === null) {
-        const t = document.createElement("div");
-        t.textContent = label.toUpperCase();
-        t.style.cssText = "margin:8px 0 3px;font-size:11px;opacity:.6;letter-spacing:.1em";
-        panel.appendChild(t); continue;
+        const t = document.createElement("div"); t.className = "ui-section"; t.textContent = label;
+        corps.appendChild(t); paire = null; continue;
       }
       if (act === "vehSelect") {
         const sel = document.createElement("select");
-        sel.style.cssText = "display:block;width:100%;margin:2px 0;padding:4px 6px;border-radius:4px;border:1px solid #3a4048;background:#1d2329;color:inherit;font:inherit";
+        sel.className = "ui-select ui-select--sm";
+        sel.style.cssText = "display:block;width:100%;margin:3px 0 4px";
         const liste = vehiculesCombat();
         if (!liste.length) { const o = document.createElement("option"); o.textContent = "Chargement des véhicules…"; sel.append(o); chargerVehicules(); }
         const groupes = [["Véhicules du jeu", (v) => !v.ennemi && !v.mod], ["Véhicules de mod", (v) => v.mod], ["Ennemis seulement", (v) => v.ennemi]];
@@ -287,26 +303,39 @@ export default function setup(api) {
         }
         sel.onchange = () => { state.vehKind = sel.value; say("Véhicule choisi : " + sel.options[sel.selectedIndex].textContent); };
         for (const ev of ["keydown", "keyup"]) sel.addEventListener(ev, (e) => e.stopPropagation());
-        panel.appendChild(sel); continue;
+        corps.appendChild(sel); continue;
       }
-      const b = document.createElement("button");
-      const on = typeof act === "string" && state[act];
-      b.textContent = typeof act === "string" ? label + (on ? " : ON" : " : OFF") : label;
-      b.style.cssText = "display:block;width:100%;margin:2px 0;padding:5px 8px;text-align:left;cursor:pointer;border-radius:4px;" +
-        "border:1px solid " + (on ? "#7fbf6a" : "#3a4048") + ";background:" + (on ? "#24361f" : "#1d2329") + ";color:inherit;font:inherit";
-      b.onclick = (e) => { e.stopPropagation(); try { typeof act === "string" ? toggle(act) : act(); } catch (err) { say("Erreur : " + err.message); } };
-      panel.appendChild(b);
+      // placer un véhicule : deux boutons côte à côte (pour moi en jaune, en ennemi en rouge)
+      if (act === "placeVehA" || act === "placeVehE") {
+        if (!paire) { paire = document.createElement("div"); paire.className = "ui-btns"; paire.style.cssText = "display:flex;gap:6px;margin:3px 0"; corps.appendChild(paire); }
+        const on = state[act], court = act === "placeVehA" ? "Placer pour moi" : "Placer en ennemi";
+        const b = bouton("ui-btn ui-btn--sm " + (act === "placeVehA" ? "ui-btn--primary" : "ui-btn--danger") + (on ? " is-on" : ""), esc(on ? "✓ " + court : court), () => toggle(act), label + (on ? " (actif : clic sur le terrain, clic droit ou Échap pour arrêter)" : ""));
+        b.style.flex = "1"; b.setAttribute("aria-pressed", on);
+        paire.appendChild(b); continue;
+      }
+      paire = null;
+      if (typeof act === "string") {
+        const on = !!state[act];
+        const b = bouton("ui-toggle" + (on ? " is-on" : ""), "<i></i><span>" + esc(label) + "</span>", () => toggle(act));
+        b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on);
+        b.style.cssText = "display:flex;width:100%;margin:4px 0;text-align:left";
+        corps.appendChild(b); continue;
+      }
+      const b = bouton("ui-btn ui-btn--sm ui-btn--block ui-btn--left", esc(label), act);
+      b.style.cssText = "width:100%;justify-content:flex-start;margin:3px 0";
+      corps.appendChild(b);
     }
-    msgEl = document.createElement("div");
-    msgEl.style.cssText = "margin-top:8px;min-height:18px;color:#c9a24a;font-size:12px";
-    msgEl.textContent = lastMsg;
-    panel.appendChild(msgEl);
+    const pied = document.createElement("footer"); pied.className = "ui-panel__foot"; pied.style.justifyContent = "flex-start";
+    msgEl = document.createElement("span"); msgEl.className = "ui-label"; msgEl.style.cssText = "min-height:16px;color:var(--amber-hi, #e4b21e)";
+    msgEl.textContent = lastMsg || "Prêt";
+    pied.appendChild(msgEl); panel.appendChild(pied);
+    corps.scrollTop = defil;
   }
   addEventListener("keydown", (e) => {
     if (e.key !== "F8") return;
     e.preventDefault(); e.stopPropagation();
     if (!panel) build();
-    panel.style.display = panel.style.display === "none" ? "block" : "none";
+    if (panel.style.display === "none") { render(); panel.style.display = "flex"; } else panel.style.display = "none";
   }, true);
   for (const ev of ["mousedown", "pointerdown", "pointerup", "mouseup", "wheel"]) {
     addEventListener(ev, (e) => { if (panel && panel.contains(e.target)) e.stopPropagation(); }, true);
