@@ -23,3 +23,13 @@ Mod pour [Dropnauts](https://beta.dropnauts.com) : un menu de triche qui s'ouvre
 Les Dropnauts recrutés au clic rejoignent l'escouade et restent dans le roster après la mission. Ils reçoivent un nom aléatoire au format du jeu (par exemple « B. RAUTIO »). Le jeu alterne entre médecin, ingénieur, éclaireur, mitrailleur, chef et Rifleman.
 
 Pensez à garder une copie de votre sauvegarde avant d'utiliser les triches.
+
+## Véhicules de combat (0.5.0)
+
+Section « Véhicules de combat » du menu F8 : choisissez un véhicule dans la liste (véhicules du jeu, véhicules de mod comme ceux du mod Véhicules réalistes, véhicules réservés aux ennemis), puis :
+
+- **Placer pour moi** : cliquez sur le terrain, le véhicule apparaît vide dans votre camp ; montez-y des soldats comme avec le Motor Pool.
+- **Placer en ennemi** : le véhicule apparaît avec son équipage et attaque.
+
+Clic droit ou Échap pour arrêter le placement. Il faut être en mission au sol.
+

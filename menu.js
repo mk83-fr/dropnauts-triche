@@ -3,7 +3,9 @@ export default function setup(api) {
   const G = () => window.__game;
   const ship = () => G() && G().campaign && G().campaign.ship;
   let panel = null, msgEl = null;
-  const state = { build: false, god: false, placeAlly: false, placeFoe: false, nocol: false };
+  const state = { build: false, god: false, placeAlly: false, placeFoe: false, nocol: false, placeVehA: false, placeVehE: false, vehKind: "tank" };
+  const PLACEMENTS = ["placeAlly", "placeFoe", "placeVehA", "placeVehE"];
+  const enPlacement = () => PLACEMENTS.some((k) => state[k]);
   let placed = 0;
   let buildTimer = null, godTimer = null, nocolTimer = null;
 
@@ -54,8 +56,46 @@ export default function setup(api) {
     ["Placer des Dropnauts (clic sur le terrain)", "placeAlly"],
     ["Placer des ennemis (clic sur le terrain)", "placeFoe"],
     ["Tuer tous les ennemis (en mission)", () => { const g = G(); if (!need(g && g.enemies && g.enemies.length, "Aucun ennemi")) return; let n = 0; for (const e of g.enemies.slice()) { if (e.alive === false || e.dead) continue; try { e.damage(1e6, null, g); n++; } catch (err) { try { e.hp = 0; e.alive = false; n++; } catch (_) {} } } say(n + " ennemi(s) éliminé(s)"); }],
+    ["Véhicules de combat", null],
+    ["", "vehSelect"],
+    ["Placer pour moi (clic sur le terrain)", "placeVehA"],
+    ["Placer en ennemi (clic sur le terrain)", "placeVehE"],
     ["Remplir les grenades", () => { let n = 0; for (const u of friendly()) { if (typeof u.grenades === "number") { u.grenades = Math.max(u.grenades, 4); n++; } } say(n + " soldat(s) réarmés en grenades"); }],
   ];
+
+  // ===== VÉHICULES DE COMBAT : fonctions du jeu (spawnVehicle, liste VEHICLES) trouvées dans son module =====
+  let VEH = null;
+  async function chargerVehicules() {
+    if (VEH) return VEH;
+    try {
+      const url = performance.getEntriesByType("resource").map((e) => e.name).find((n) => /\/assets\/boot-[^/?#]+\.js$/.test(n));
+      if (!url) return null;
+      const M = await import(url);
+      for (const v of Object.values(M)) if (v && typeof v === "object" && typeof v.spawnVehicle === "function" && v.VEHICLES) { VEH = v; break; }
+    } catch (e) { console.warn("[triche] véhicules", e); }
+    if (VEH) render();
+    return VEH;
+  }
+  const SOUTIEN = new Set(["dozer", "fieldSupply"]);
+  function vehiculesCombat() {
+    const V = VEH && VEH.VEHICLES; if (!V) return [];
+    return Object.entries(V).filter(([k, d]) => d && (d.weapon || d.weapon2) && !SOUTIEN.has(k) && !/^civ/.test(k))
+      .map(([k, d]) => ({ k, nom: d.name || k, ennemi: !!d.hostileOnly, mod: k.includes(":") }))
+      .sort((a, b) => (a.ennemi - b.ennemi) || (a.mod - b.mod) || a.nom.localeCompare(b.nom, "fr"));
+  }
+  function placeVehicle(pt, camp) {
+    const g = G();
+    if (!VEH) { chargerVehicules(); return say("Liste des véhicules en chargement, réessayez"); }
+    const kind = state.vehKind, def = VEH.VEHICLES[kind];
+    if (!def) return say("Véhicule inconnu");
+    if (camp === "friendly" && def.hostileOnly) return say(def.name + " : réservé aux ennemis, placez-le en ennemi");
+    const opts = { yaw: Math.random() * Math.PI * 2 };
+    if (camp === "hostile") { opts.crewed = true; if (typeof VEH.hostileBrain === "function") opts.brain = VEH.hostileBrain; }
+    const v = VEH.spawnVehicle(g, kind, camp, pt.x, pt.z, opts);
+    if (!v) return say("Le jeu a refusé ce véhicule ici");
+    if (camp === "hostile") { v.calm = false; v.neutral = false; if (v.ai) v.ai.calm = false; }
+    say((v.name || def.name) + (camp === "friendly" ? " placé (montez des soldats dedans)" : " ennemi placé"));
+  }
 
   function friendly() {
     const g = G(); if (!g) return [];
@@ -171,9 +211,9 @@ export default function setup(api) {
     say("Ennemi placé");
   }
   const onWorld = (e) => {
-    if (!(state.placeAlly || state.placeFoe)) return;
+    if (!enPlacement()) return;
     if (!e.target || e.target.id !== "world") return;
-    if (e.button === 2) { if (e.type === "pointerdown") { state.placeAlly = state.placeFoe = false; render(); say("Placement arrêté"); } e.stopPropagation(); e.preventDefault(); return; }
+    if (e.button === 2) { if (e.type === "pointerdown") { for (const k of PLACEMENTS) state[k] = false; render(); say("Placement arrêté"); } e.stopPropagation(); e.preventDefault(); return; }
     if (e.button !== 0) return;
     e.stopPropagation(); e.preventDefault();
     if (e.type !== "pointerdown") return;
@@ -181,17 +221,17 @@ export default function setup(api) {
     if (!g || !g.active || !g.site) return say("Il faut être en mission au sol");
     const pt = groundAt(e);
     if (!pt) return say("Pas de place à cet endroit");
-    try { state.placeAlly ? placeAlly(pt) : placeFoe(pt); } catch (err) { say("Erreur : " + err.message); }
+    try { state.placeAlly ? placeAlly(pt) : state.placeFoe ? placeFoe(pt) : placeVehicle(pt, state.placeVehA ? "friendly" : "hostile"); } catch (err) { say("Erreur : " + err.message); }
   };
   for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "contextmenu"]) addEventListener(ev, onWorld, true);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && (state.placeAlly || state.placeFoe)) { state.placeAlly = state.placeFoe = false; render(); say("Placement arrêté"); } }, true);
-  function setCursor() { const w = document.getElementById("world"); if (w) w.style.cursor = (state.placeAlly || state.placeFoe) ? "crosshair" : ""; }
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && enPlacement()) { for (const k of PLACEMENTS) state[k] = false; render(); say("Placement arrêté"); } }, true);
+  function setCursor() { const w = document.getElementById("world"); if (w) w.style.cursor = enPlacement() ? "crosshair" : ""; }
 
   function toggle(key) {
-    if (key === "placeAlly" && !state.placeAlly) state.placeFoe = false;
-    if (key === "placeFoe" && !state.placeFoe) state.placeAlly = false;
+    if (PLACEMENTS.includes(key) && !state[key]) for (const k of PLACEMENTS) if (k !== key) state[k] = false;
     state[key] = !state[key];
-    if (key === "placeAlly" || key === "placeFoe") say(state[key] ? "Cliquez sur le terrain · clic droit ou Échap pour arrêter" : "Placement arrêté");
+    if ((key === "placeVehA" || key === "placeVehE") && !VEH) chargerVehicules();
+    if (PLACEMENTS.includes(key)) say(state[key] ? "Cliquez sur le terrain · clic droit ou Échap pour arrêter" : "Placement arrêté");
     if (key === "build") {
       clearInterval(buildTimer);
       if (state.build) buildTimer = setInterval(finishAll, 500);
@@ -232,6 +272,22 @@ export default function setup(api) {
         t.textContent = label.toUpperCase();
         t.style.cssText = "margin:8px 0 3px;font-size:11px;opacity:.6;letter-spacing:.1em";
         panel.appendChild(t); continue;
+      }
+      if (act === "vehSelect") {
+        const sel = document.createElement("select");
+        sel.style.cssText = "display:block;width:100%;margin:2px 0;padding:4px 6px;border-radius:4px;border:1px solid #3a4048;background:#1d2329;color:inherit;font:inherit";
+        const liste = vehiculesCombat();
+        if (!liste.length) { const o = document.createElement("option"); o.textContent = "Chargement des véhicules…"; sel.append(o); chargerVehicules(); }
+        const groupes = [["Véhicules du jeu", (v) => !v.ennemi && !v.mod], ["Véhicules de mod", (v) => v.mod], ["Ennemis seulement", (v) => v.ennemi]];
+        for (const [titre, f] of groupes) {
+          const l = liste.filter(f); if (!l.length) continue;
+          const og = document.createElement("optgroup"); og.label = titre;
+          for (const v of l) { const o = document.createElement("option"); o.value = v.k; o.textContent = v.nom; if (v.k === state.vehKind) o.selected = true; og.append(o); }
+          sel.append(og);
+        }
+        sel.onchange = () => { state.vehKind = sel.value; say("Véhicule choisi : " + sel.options[sel.selectedIndex].textContent); };
+        for (const ev of ["keydown", "keyup"]) sel.addEventListener(ev, (e) => e.stopPropagation());
+        panel.appendChild(sel); continue;
       }
       const b = document.createElement("button");
       const on = typeof act === "string" && state[act];
