@@ -33,3 +33,14 @@ Section « Véhicules de combat » du menu F8 : choisissez un véhicule dans la 
 
 Clic droit ou Échap pour arrêter le placement. Il faut être en mission au sol.
 
+## 0.7.0
+
+**English**
+
+- Full English version: menus, messages and descriptions. The mod follows the game's language: French if the game is in French, English otherwise.
+- No gameplay changes.
+
+**Français**
+
+- Version anglaise complète : menus, messages et descriptions. Le mod suit la langue du jeu : français si le jeu est en français, anglais sinon.
+- Aucun changement de jeu.
