@@ -1,8 +1,8 @@
 {
   "id": "mickael.triche",
   "name": "Menu de triche",
-  "version": "0.6.0",
-  "description": "Menu de triche pour Dropnauts : appuyez sur F8 en partie. Activer « Autoriser le code ».",
+  "version": "0.7.0",
+  "description": "EN: Cheat menu for Dropnauts: press F8 during a game. In English or French, following the game's language. Needs “run code”. — FR : Menu de triche pour Dropnauts : appuyez sur F8 en partie. Activer « Autoriser le code ».",
   "author": "Mickael",
   "files": {},
   "script": "lanceur.js"
