@@ -1,4 +1,5 @@
-import { $t } from "./langue.js?v=0.7.0";
+import { adresse } from "./adresse.js?v=0.7.1";
+import { $t } from "./langue.js?v=0.7.1";
 // Menu de triche pour Dropnauts — F8 pour ouvrir/fermer (en partie).
 export default function setup(api) {
   const G = () => window.__game;
@@ -69,8 +70,7 @@ export default function setup(api) {
   async function chargerVehicules() {
     if (VEH) return VEH;
     try {
-      const url = performance.getEntriesByType("resource").map((e) => e.name).find((n) => /\/assets\/boot-[^/?#]+\.js$/.test(n));
-      if (!url) return null;
+      const url = await adresse("boot");
       const M = await import(url);
       for (const v of Object.values(M)) if (v && typeof v === "object" && typeof v.spawnVehicle === "function" && v.VEHICLES) { VEH = v; break; }
     } catch (e) { console.warn("[triche] véhicules", e); }
